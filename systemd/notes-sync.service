@@ -1,0 +1,10 @@
+[Unit]
+Description=Notes git sync (commit, merge origin/main, push)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+Environment=HOME=__HOME__
+ExecStart=/bin/bash __HOME__/bin/notes-sync.sh

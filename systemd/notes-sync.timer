@@ -1,0 +1,10 @@
+[Unit]
+Description=Run notes-sync every 3 minutes
+
+[Timer]
+OnBootSec=30s
+OnUnitActiveSec=180s
+Unit=notes-sync.service
+
+[Install]
+WantedBy=timers.target

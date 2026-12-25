@@ -14,5 +14,7 @@ hits=$(grep -rlE --include='*.md' --include='*.markdown' --include='*.txt' \
 n=$(echo "$hits" | wc -l | tr -d ' ')
 first=$(echo "$hits" | head -3 | tr '\n' ';')
 echo "$(date '+%F %T')  conflict markers in $n file(s): $first"
-osascript -e "display notification \"Conflict markers in $n file(s): $first — remove them to unblock sync\" with title \"Notes conflict scan\"" 2>/dev/null
+if command -v osascript >/dev/null 2>&1; then
+  osascript -e "display notification \"Conflict markers in $n file(s): $first — remove them to unblock sync\" with title \"Notes conflict scan\"" 2>/dev/null || true
+fi
 exit 0

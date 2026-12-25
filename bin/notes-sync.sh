@@ -13,7 +13,13 @@ NOTES_SYNC_CONF="${NOTES_SYNC_CONF:-$HOME/.config/notes-sync.conf}"
 [ -r "$NOTES_SYNC_CONF" ] && . "$NOTES_SYNC_CONF"
 export GIT_SSH_COMMAND="ssh -i $GIT_KEY -o IdentitiesOnly=yes -o BatchMode=yes"
 
-say() { osascript -e "display notification \"$1\" with title \"Notes sync\"" 2>/dev/null; }
+say() {
+  if command -v osascript >/dev/null 2>&1; then
+    osascript -e "display notification \"$1\" with title \"Notes sync\"" 2>/dev/null || true
+  else
+    echo "notes-sync: $1" >&2
+  fi
+}
 
 if [ -z "${TAILNET_URL:-}" ]; then
   echo "notes-sync: TAILNET_URL is not set — put it in $NOTES_SYNC_CONF or the environment" >&2
