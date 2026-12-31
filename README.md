@@ -4,11 +4,11 @@ A tiny launchd-driven sync loop that turns a plain folder of Markdown notes into
 **mergeable, self-owned sync chain**:
 
 ```
-FSNotes Mac ──push/pull──┐
-                         │
-     bare remote (SSH) ◄─┼── push/pull ── FSNotes iOS (auto-pull)
-                         │
-                         └── push/pull ── Termux + Markor (Android)
+Mac (any Markdown editor) ──push/pull──┐
+                                       │
+     bare remote (SSH) ◄───────────────┼── push/pull ── iOS (git client / editor)
+                                       │
+                                       └── push/pull ── Termux + Markor (Android)
 ```
 
 Notes stay plain `.md` files in `~/Notes`. The only transport is git (over SSH to a
@@ -32,7 +32,7 @@ This repo contains the Mac-side background syncer:
    `git init --bare -b main ~/repos/notes.git` under a dedicated `git` user whose shell is
    `git-shell` (key-only login, no interactive shell).
 2. An SSH key authorized for that account: `~/.ssh/notes_git` on this Mac.
-3. FSNotes (or any editor) with its storage pointed at `~/Notes`.
+3. Any Markdown editor with its storage pointed at `~/Notes`.
 
 ### Server hardening (once all peer keys are verified)
 
@@ -93,9 +93,7 @@ rm ~/Library/LaunchAgents/co.roman.notes-sync.plist ~/bin/notes-sync.sh
 
 ## Notes & caveats
 
-- **FSNotes interplay**: FSNotes has its own hourly snapshot scheduler (clock-anchored,
-  cannot go sub-hourly) and a per-note *Commit & Push* menu action. All three paths are
-  safe together — worst case is a harmless one-off `index.lock` contention, retried next tick.
+- **Editor-integrated git**: keep this launchd loop as the single background writer. If an editor has its own background git scheduler or auto-pull (e.g., FSNotes), turn those off — on a merge conflict such schedulers can commit and push marker-laden files (e.g., commit message literally "Merge conflict"), poisoning the remote for all peers.
 - **Sleep**: launchd doesn't tick while the Mac sleeps; missed runs coalesce into one run on wake.
 - **Power**: a no-op tick costs ~0.1–0.5 s CPU and a few KB of SSH negotiation —
   at 3-minute cadence roughly 3–5 minutes of CPU *per day*, well under 1% battery.
@@ -103,11 +101,6 @@ rm ~/Library/LaunchAgents/co.roman.notes-sync.plist ~/bin/notes-sync.sh
   note itself and notifies you (macOS notification / Termux:API). Remove the markers, keep
   the content you want — the next tick commits the resolution and pushes automatically.
   No silent stuck states: a conflict is always visible in the note or in a notification.
-- **FSNotes users — important**: turn OFF FSNotes' own background git (scheduled snapshots
-  and auto-pull). On a merge conflict FSNotes commits the marker-laden file and pushes it
-  (commit message literally "Merge conflict"), poisoning the remote for all peers. Keep
-  only its manual *Commit & Push* menu action; this launchd loop is the single background
-  writer.
 - **Leftover-marker guard**: an hourly scan (Mac launchd / Android cron) notifies if
   `<<<<<<<` / `>>>>>>>` markers linger in any note — e.g. after a partial manual resolution
   or a commit made while markers were present. Only those two line-starts are matched;
@@ -121,8 +114,8 @@ rm ~/Library/LaunchAgents/co.roman.notes-sync.plist ~/bin/notes-sync.sh
 |---|---|---|---|
 | 1 | **Content conflict** | Two peers edit the same lines within one sync window; the second integrator finds `<<<<<<<`/`>>>>>>>` markers *inside the note* + a notification | Reopen the note, keep the content you want, delete the three marker lines, save — auto-push follows within one tick |
 | 2 | **Push race** | A clean merge loses its push to a peer that pushed mid-tick | Nothing; the next tick merges again (may become #1) |
-| 3 | **Stale editor buffer** | The editor (FSNotes/Markor) still shows the pre-sync copy, so markers or new content look invisible | Close and reopen the note after any sync notification — the notifications say so |
-| 4 | **Marker poison** | A file *with* markers gets committed and pushed, replicating to every peer. Seen from editor-integrated git (FSNotes background git — disabled in this setup) and from a space-in-filename bug in the marker detector (fixed: null-delimited `-z` iteration) | The hourly conflict scan flags it; remove the markers, commit — history keeps every side |
+| 3 | **Stale editor buffer** | The editor (e.g., Markor or another desktop/mobile editor) still shows the pre-sync copy, so markers or new content look invisible | Close and reopen the note after any sync notification — the notifications say so |
+| 4 | **Marker poison** | A file *with* markers gets committed and pushed, replicating to every peer. Seen from editor-integrated git (background git disabled in this setup) and from a space-in-filename bug in the marker detector (fixed: null-delimited `-z` iteration) | The hourly conflict scan flags it; remove the markers, commit — history keeps every side |
 | 5 | **Corrupt object store (Android)** | Interrupted fetch on FUSE shared storage left an empty object file; every later fetch fails ("did not send all necessary objects") | Auto-cleaned by the script; the git DB now lives on ext4 (`~/.notes-git`), so this is structural history |
 | 6 | **Hostile network** | Port 22 blocked or DNS broken (public Wi-Fi, some carriers); fetch fails | The notification carries the actual ssh reason; self-heals on the next good network; Tailscale is the fallback path |
 
@@ -145,6 +138,6 @@ rm ~/Library/LaunchAgents/co.roman.notes-sync.plist ~/bin/notes-sync.sh
 
 ## Peers
 
-- **Mac**: FSNotes (storage = `~/Notes`, Git pane: hourly snapshots + Commit & Push menu)
-- **iPhone**: FSNotes iOS → Preferences → Git (clone same repo, auto-pull automation on)
+- **Mac**: any plain-Markdown editor pointed at `~/Notes` (sync is editor-agnostic)
+- **iPhone**: any git-synced Markdown app pointing at the same repo (disable built-in background git/auto-pull if the editor includes one)
 - **Android**: Termux (plain git, cron every 3 min, status notifications) + Markor — see `android/setup.md`. GitJournal is dead (no release since 2021); no maintained git-native notes app exists on Android.
